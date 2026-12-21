@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "name": "hajimu_dataframe",
+  "version": "0.3.0",
+  "description": "二次元配列の列抽出と分類集計",
+  "author": "HajimuProject開発チーム",
+  "language": "C++17",
+  "entry": "hajimu_dataframe.hjp",
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "dependencies": {},
+  "build": "make",
+  "repository": "https://github.com/ReoShiozawa/hajimu_dataframe"
+}
