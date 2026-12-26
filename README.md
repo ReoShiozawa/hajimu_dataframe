@@ -1,22 +1,75 @@
-# hajimu_dataframe 0.3.1
+# hajimu_dataframe
 
-はじむ v1.5.2向け。単一スレッドで使用し、失敗時は直後に「エラー」または last_error() を呼びます。
+Tabular data for Hajimu · [v0.3.2](https://github.com/ReoShiozawa/hajimu_dataframe/releases/tag/v0.3.2) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
 
-表は同じ列数の二次元配列、列番号は0始まり。列/column(表,列)、列選択/select(表,列番号配列)、抽出/filter(表,列,比較記号,値)、並替/sort(表,列,降順フラグ)、分類合計/group_sum(表,文字列キー列,数値列)、統計/describe(表,数値列)は[件数,合計,平均,最小,最大]。CSV読込/read_csv(path) はヘッダーを含め全セルを文字列で保持。CSV保存/write_csv(表,path) はUTF-8で置換。数値化/numeric(表,列) で変換。CSVは32MiB・100万セルまで。表計算ソフトで開く際は数式として解釈される外部入力に注意してください。
+行を配列として保持し、CSVの読み書き、結合、欠損値の処理、集計を行います。列番号は0から始まります。
 
-## 検証
+## 導入
 
-C++17とmakeでビルド。WindowsはMSYS2 UCRT64。はじむ本体を指定して次のコマンドを実行します。
+[はじむ](https://github.com/ReoShiozawa/hajimu) v1.5.2 と最新の署名付き公式レジストリで確認しています。対象は macOS arm64、Ubuntu 24.04 x64、Windows x64 です。
+
+```sh
+# 新しいディレクトリでのみ初期化
+hajimu pkg init
+hajimu pkg add hajimu_dataframe
+hajimu pkg audit
+```
+
+既存プロジェクトは初期化せず、更新時は `hajimu pkg update hajimu_dataframe` を実行します。名前が見つからない場合は[公式一覧の更新と実行環境の準備](https://github.com/ReoShiozawa/hajimu/blob/main/docs/PACKAGE_MANAGEMENT_V2.md)を確認してください。
+
+追加のサードパーティーライブラリは不要です。Windowsでは公式本体に付属するランタイムを使用します。
+
+## 最初のプログラム
+
+CSVの先頭行もデータとして扱います。ヘッダーを除外してから数値化してください。結合キーの数値と文字列は別物です。
+
+[examples/quickstart.jp](examples/quickstart.jp) をプロジェクト直下で `hajimu quickstart.jp` として実行します。
+
+```jp
+取り込む "hajimu_dataframe" として P
+変数 rows = [["東京","12"],["大阪","3"],["東京","5"]]
+変数 sales = P["数値化"](rows, 1)
+変数 totals = P["分類合計"](sales, 0, 1)
+表示(P["抽出"](totals, 1, ">", 10)[0][1])
+```
+
+出力例：
+
+```text
+17
+```
+
+## API
+
+日本語名と英語名は同じ関数です。引数の順序も共通です。
+
+| 日本語 | 英語と引数 |
+|---|---|
+| `内部結合` | `inner_join(left, right, leftCol, rightCol)` |
+| `左結合` | `left_join(left, right, leftCol, rightCol)` |
+| `ピボット` | `pivot_sum(rows, rowCol, colCol, valueCol)` |
+| `欠損補完` | `fill_missing(rows, col, replacement)` |
+| `欠損除去` | `drop_missing(rows, col)` |
+| `列` | `column(rows, col)` |
+| `分類合計` | `group_sum(rows, keyCol, valueCol)` |
+| `列選択` | `select(rows, columns)` |
+| `抽出` | `filter(rows, col, op, value)` |
+| `並替` | `sort(rows, col, descending)` |
+| `数値化` | `numeric(rows, col)` |
+| `統計` | `describe(rows, col)` |
+| `CSV読込` | `read_csv(path)` |
+| `CSV保存` | `write_csv(rows, path)` |
+| `エラー` | `last_error()` |
+
+失敗時は次の操作の前に `P["エラー"]()` を確認してください。通常の戻り値が偽、空配列、0の場合と区別できます。制限とデータ形式は[技術資料](docs/usage.md)を参照してください。
+
+## 開発とテスト
+
+C++17、make、Python 3を使います。リポジトリ直下で実行してください。
 
 ```sh
 make
 python3 stress.py dataframe /path/to/nihongo
 ```
 
-[はじむの実行例](example.jp) はローカルの .hjp を読み込みます。公式パッケージ導入後は取り込み先を "hajimu_dataframe" に変更してください。
-
-- 内部結合/inner_join と 左結合/left_join は (左表,右表,左キー列,右キー列)。型が異なるキーとnullはマッチしない。重複は全組合せ、右キー列を除いて結合。両表とも1行以上必要。
-- 欠損補完/fill_missing(表,列,値)、欠損除去/drop_missing(表,列) はnullと空文字が対象。
-- ピボット/pivot_sum(表,行キー列,列キー列,数値列) は文字列キーを昇順で配置し、見出し付き表を返す。値がない組はnull。結合とピボットの出力上限は100万セル。
-
-CSVの上限は保存・読込で共通です。UTF-8以外の入力と0列の行はエラーにし、保存失敗時は既存ファイルを維持します。空の表 `[]` と空文字を含む行 `[[""]]` は使用できます。
+修正PRには、変更前に失敗して変更後に成功する最小の例を添えてください。[不具合報告](https://github.com/ReoShiozawa/hajimu_dataframe/issues/new)にはOS、はじむとパッケージの版、期待結果、実際の出力を記載し、認証情報や個人データは除いてください。
