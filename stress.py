@@ -13,10 +13,23 @@ with tempfile.TemporaryDirectory() as tmp:
     (d/"data.csv").write_bytes('id,label\r\n2,"a,b"\r\n1,"日\n本"\r\n'.encode())
     (d/"bad.csv").write_bytes(b'a,b\n"oops')
     code=(src/"example.jp").read_text(encoding="utf-8")
+    if pkg=="dataframe":
+        (d/"non_utf8.csv").write_bytes(b"A,\xff")
+        (d/"unchanged.csv").write_bytes(b"previous")
+        code+="\n"+"\n".join([
+            'P["read_csv"]("non_utf8.csv")',
+            '表示(P["last_error"]() != "")',
+            'P["write_csv"]([[]],"unchanged.csv")',
+            '表示(P["last_error"]() != "")',
+            '表示(P["write_csv"]([["😀","𒀀"]],"unicode.csv"))',
+            '表示(P["read_csv"]("unicode.csv")[0][0]=="😀")'])
     file=d/"run.jp"
     file.write_text(code.replace("./hajimu_",base.as_posix()+"/hajimu_"),encoding="utf-8")
     r=subprocess.run([exe,file],cwd=d,timeout=90,capture_output=True,encoding="utf-8")
     expected=(src/"expected.txt").read_text(encoding="utf-8").splitlines()
+    if pkg=="dataframe":
+        expected+=["真"]*4
+        assert (d/"unchanged.csv").read_bytes()==b"previous"
     if r.returncode or r.stdout.splitlines()!=expected:
         raise RuntimeError((r.returncode,r.stdout[:600],r.stderr[:900],expected))
     if pkg=="zip":

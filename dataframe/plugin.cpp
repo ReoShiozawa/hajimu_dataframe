@@ -123,21 +123,48 @@ static Value describe(int,Args a){
     for(double x:{double(n),sum,sum/n,lo,hi}) hajimu_array_push(&out,hajimu_number(x));
     return out;
 }
+// 読み書きで同じ上限・文字コードを保証し、保存できたCSVを再読込可能にする。
+static constexpr size_t csvMaxBytes=32u*1024*1024, csvMaxCells=1000000;
+
+static bool isUtf8(const string& s){
+    for(size_t i=0;i<s.size();){
+        const unsigned char lead=s[i++];
+        if(lead<0x80) continue;
+        size_t extra=lead>=0xc2 && lead<=0xdf ? 1 : lead>=0xe0 && lead<=0xef ? 2 :
+                     lead>=0xf0 && lead<=0xf4 ? 3 : 0;
+        if(!extra || extra>s.size()-i) return false;
+        const unsigned char second=s[i];
+        if((lead==0xe0 && second<0xa0) || (lead==0xed && second>0x9f) ||
+           (lead==0xf0 && second<0x90) || (lead==0xf4 && second>0x8f)) return false;
+        for(size_t j=0;j<extra;j++) if((static_cast<unsigned char>(s[i++])&0xc0)!=0x80) return false;
+    }
+    return true;
+}
 static Value writeCsv(int,Args a){
     int w=width(a[0]);
+    size_t rows=len(a[0]), bytes=0;
+    check(!rows || w>0,"0列の行はCSVで表現できません");
+    check(!w || rows<=csvMaxCells/size_t(w),"100万セルを超えています");
     Output file(str(a[1]));
     for(int i=0;i<len(a[0]);i++){
         string line;
+        auto put=[&](char c){
+            if(line.size()>=csvMaxBytes-bytes) throw runtime_error("CSVは32MiB以下です");
+            line+=c;
+        };
         for(int j=0;j<w;j++){
-            if(j) line+=',';
-            line+='"';
-            for(char c:scalar(at(at(a[0],i),j))){
-                if(c=='"') line+='"';
-                line+=c;
+            if(j) put(',');
+            put('"');
+            string value=scalar(at(at(a[0],i),j));
+            check(isUtf8(value),"CSVはUTF-8で指定してください");
+            for(char c:value){
+                if(c=='"') put('"');
+                put(c);
             }
-            line+='"';
+            put('"');
         }
-        line+="\r\n";
+        put('\r'); put('\n');
+        bytes+=line.size();
         file.append(line.data(),line.size());
     }
     return file.finish();
@@ -145,9 +172,10 @@ static Value writeCsv(int,Args a){
 static Value readCsv(int,Args a){
     ifstream input(fs::u8path(str(a[0])),ios::binary|ios::ate);
     auto size=input.tellg();
-    check(size>=0 && size<=33554432,"CSVは32MiB以下です");
+    check(size>=0 && size<=std::streamoff(csvMaxBytes),"CSVは32MiB以下です");
     string data(size,'\0');
     check(bool(input.seekg(0).read(data.data(),size)) && data.find('\0')==string::npos,"CSV読込失敗");
+    check(isUtf8(data),"CSVはUTF-8で指定してください");
     if(data.compare(0,3,"\xef\xbb\xbf")==0) data.erase(0,3);
     vector<vector<string>> rows;
     vector<string> row;
@@ -165,7 +193,7 @@ static Value readCsv(int,Args a){
             else {quoted=false;closed=true;}
         } else if(c==',' || c=='\r' || c=='\n'){
             if(eof && row.empty() && cell.empty() && !closed) break;
-            check(++count<=1000000,"100万セルを超えています");
+            check(++count<=csvMaxCells,"100万セルを超えています");
             row.push_back(std::move(cell));
             cell.clear();closed=false;
             if(c!=','){
