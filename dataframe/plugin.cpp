@@ -1,7 +1,8 @@
-#define PACKAGE_VERSION "0.3.0"
+#define PACKAGE_VERSION "0.3.1"
 #include "common.hpp"
 #include "output.hpp"
 #include <numeric>
+#include <set>
 // 列は0始まり。行ごとに列数が異なる入力は受け付けない。
 static int width(const Value& table){
     int n=len(table);
@@ -186,7 +187,98 @@ static Value readCsv(int,Args a){
     }
     return out;
 }
-PLUGIN("hajimu_dataframe",API("列","column",column,2),API("分類合計","group_sum",groupSum,3),
+static void validateCells(const Value& t){
+    for(int i=0;i<len(t);i++){
+        auto& row=at(t,i);
+        for(int j=0;j<len(row);j++) scalar(at(row,j));
+    }
+}
+template<bool drop> static Value missing(int,Args a){
+    int w=width(a[0]),col=integer(a[1],0,w-1);
+    validateCells(a[0]);
+    if(!drop) scalar(a[2]);
+    auto out=hajimu_array();
+    for(int i=0;i<len(a[0]);i++){
+        auto& src=at(a[0],i);
+        auto& v=at(src,col);
+        bool empty=v.type==VALUE_NULL || (v.type==VALUE_STRING && !v.string.byte_length);
+        if(drop && empty) continue;
+        auto row=hajimu_array();
+        for(int j=0;j<w;j++)
+            hajimu_array_push(&row,copyCell(empty && j==col?a[2]:at(src,j)));
+        hajimu_array_push(&out,row);
+    }
+    return out;
+}
+// 型を含めて照合し、NULL同士は一致させない。左右の入力順を保つ。
+using Key=pair<int,string>;
+static Key keyOf(const Value& v){
+    return {int(v.type),v.type==VALUE_NUMBER && v.number==0?"0":scalar(v)};
+}
+template<bool left> static Value joinTables(int,Args a){
+    int lw=width(a[0]),rw=width(a[1]);
+    int lk=integer(a[2],0,lw-1),rk=integer(a[3],0,rw-1);
+    validateCells(a[0]);validateCells(a[1]);
+    map<Key,vector<int>> index;
+    for(int j=0;j<len(a[1]);j++){
+        auto& k=at(at(a[1],j),rk);
+        if(k.type!=VALUE_NULL) index[keyOf(k)].push_back(j);
+    }
+    vector<pair<int,int>> matches;
+    size_t limit=1000000/(size_t(lw)+rw-1);
+    for(int i=0;i<len(a[0]);i++){
+        auto it=index.find(keyOf(at(at(a[0],i),lk)));
+        if(it!=index.end()){
+            check(matches.size()+it->second.size()<=limit,"結合結果が100万セルを超えます");
+            for(int j:it->second) matches.emplace_back(i,j);
+        }else if(left){
+            check(matches.size()<limit,"結合結果が100万セルを超えます");
+            matches.emplace_back(i,-1);
+        }
+    }
+    auto out=hajimu_array();
+    for(auto [i,j]:matches){
+        auto row=hajimu_array();
+        for(int c=0;c<lw;c++) hajimu_array_push(&row,copyCell(at(at(a[0],i),c)));
+        for(int c=0;c<rw;c++) if(c!=rk)
+            hajimu_array_push(&row,j<0?hajimu_null():copyCell(at(at(a[1],j),c)));
+        hajimu_array_push(&out,row);
+    }
+    return out;
+}
+static Value pivot(int,Args a){
+    int last=width(a[0])-1;
+    int r=integer(a[1],0,last),c=integer(a[2],0,last),v=integer(a[3],0,last);
+    map<string,map<string,double>> sums;
+    set<string> labels;
+    for(int i=0;i<len(a[0]);i++){
+        auto& row=at(a[0],i);
+        auto label=str(at(row,c));
+        labels.insert(label);
+        double& x=sums[str(at(row,r))][label];
+        x+=num(at(row,v));
+        check(isfinite(x),"合計が範囲外です");
+        check((labels.size()+1)*(sums.size()+1)<=1000000,"集計が100万セルを超えます");
+    }
+    auto out=hajimu_array(),header=hajimu_array();
+    hajimu_array_push(&header,textValue(""));
+    for(auto& label:labels) hajimu_array_push(&header,textValue(label));
+    hajimu_array_push(&out,header);
+    for(auto& [name,group]:sums){
+        auto row=hajimu_array();
+        hajimu_array_push(&row,textValue(name));
+        for(auto& label:labels){
+            auto it=group.find(label);
+            hajimu_array_push(&row,it==group.end()?hajimu_null():hajimu_number(it->second));
+        }
+        hajimu_array_push(&out,row);
+    }
+    return out;
+}
+PLUGIN("hajimu_dataframe",API("内部結合","inner_join",joinTables<false>,4),
+       API("左結合","left_join",joinTables<true>,4),API("ピボット","pivot_sum",pivot,4),
+       API("欠損補完","fill_missing",missing<false>,3),API("欠損除去","drop_missing",missing<true>,2),
+       API("列","column",column,2),API("分類合計","group_sum",groupSum,3),
        API("列選択","select",transformTable<Select>,2),API("抽出","filter",transformTable<Filter>,4),
        API("並替","sort",transformTable<Sort>,3),API("数値化","numeric",transformTable<Numeric>,2),
        API("統計","describe",describe,2),API("CSV読込","read_csv",readCsv,1),API("CSV保存","write_csv",writeCsv,2))

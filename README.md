@@ -1,4 +1,4 @@
-# hajimu_dataframe 0.3.0
+# hajimu_dataframe 0.3.1
 
 はじむ v1.5.2向け。単一スレッドで使用し、失敗時は直後に「エラー」または last_error() を呼びます。
 
@@ -14,3 +14,7 @@ python3 stress.py dataframe /path/to/nihongo
 ```
 
 [はじむの実行例](example.jp) はローカルの .hjp を読み込みます。公式パッケージ導入後は取り込み先を "hajimu_dataframe" に変更してください。
+
+- 内部結合/inner_join と 左結合/left_join は (左表,右表,左キー列,右キー列)。型が異なるキーとnullはマッチしない。重複は全組合せ、右キー列を除いて結合。両表とも1行以上必要。
+- 欠損補完/fill_missing(表,列,値)、欠損除去/drop_missing(表,列) はnullと空文字が対象。
+- ピボット/pivot_sum(表,行キー列,列キー列,数値列) は文字列キーを昇順で配置し、見出し付き表を返す。値がない組はnull。結合とピボットの出力上限は100万セル。
