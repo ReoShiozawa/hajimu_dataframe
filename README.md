@@ -1,8 +1,13 @@
 # hajimu_dataframe
 
-Tabular data for Hajimu · [v0.3.2](https://github.com/ReoShiozawa/hajimu_dataframe/releases/tag/v0.3.2) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
+Tabular data for Hajimu · [v0.4.0](https://github.com/ReoShiozawa/hajimu_dataframe/releases/tag/v0.4.0) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
 
 行を配列として保持し、CSVの読み書き、結合、欠損値の処理、集計を行います。列番号は0から始まります。
+
+v0.4.0: [結果表/from_query、列計算・抽出、型変換、集計、SQLite、CSV分割読込 / Named frames and streaming](docs/usage.md)。
+query_info の第3要素は変更数です。SELECT で 0 でも取得した行は保持します。
+
+v0.4.0: [日付変換、日付型情報、日付加算・差分 / Calendar dates](docs/usage.md)。
 
 ## 導入
 
@@ -17,7 +22,7 @@ hajimu pkg audit
 
 既存プロジェクトは初期化せず、更新時は `hajimu pkg update hajimu_dataframe` を実行します。名前が見つからない場合は[公式一覧の更新と実行環境の準備](https://github.com/ReoShiozawa/hajimu/blob/main/docs/PACKAGE_MANAGEMENT_V2.md)を確認してください。
 
-追加のサードパーティーライブラリは不要です。Windowsでは公式本体に付属するランタイムを使用します。
+v0.4.0は SQLite 3 に依存します。ビルドには sqlite3.h とリンク用ライブラリ、動的リンク時は実行環境にも SQLite 3 が必要です。
 
 ## 最初のプログラム
 
@@ -68,8 +73,7 @@ CSVの先頭行もデータとして扱います。ヘッダーを除外して�
 C++17、make、Python 3を使います。リポジトリ直下で実行してください。
 
 ```sh
-make
-python3 stress.py dataframe /path/to/nihongo
+make test HAJIMU=/path/to/nihongo
 ```
 
 修正PRには、変更前に失敗して変更後に成功する最小の例を添えてください。[不具合報告](https://github.com/ReoShiozawa/hajimu_dataframe/issues/new)にはOS、はじむとパッケージの版、期待結果、実際の出力を記載し、認証情報や個人データは除いてください。

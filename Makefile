@@ -9,6 +9,9 @@ else
 postgres_FLAGS = -I$(shell pg_config --includedir) -L$(shell pg_config --libdir) -lpq
 endif
 sqlite_FLAGS = -lsqlite3
+dataframe_FLAGS = -lsqlite3
+hajimu_dataframe.hjp: dataframe/dates.hpp dataframe/calendar.hpp
+hajimu_dataframe.hjp: dataframe/named.hpp dataframe/sqlite.hpp dataframe/operations.hpp dataframe/csv.hpp output.hpp
 serial_FLAGS = -D_DARWIN_C_SOURCE -D_DEFAULT_SOURCE
 image_FLAGS = $(shell pkg-config --cflags --libs MagickWand)
 pdf_FLAGS = $(shell pkg-config --cflags --libs cairo)
@@ -18,6 +21,10 @@ browser_FLAGS = $(shell pkg-config --cflags --libs json-c libcurl)
 python_FLAGS = $(shell python3-config --embed --includes --ldflags)
 PACKAGES := $(patsubst %/plugin.cpp,%,$(wildcard */plugin.cpp))
 .PHONY: all test
+.DEFAULT_GOAL := all
+test: all
+	python3 stress.py dataframe "$(HAJIMU)"
+	python3 tests/workflow.py "$(HAJIMU)"
 all: $(addprefix hajimu_,$(addsuffix .hjp,$(PACKAGES)))
 hajimu_%.hjp: %/plugin.cpp common.hpp $(wildcard db.hpp files.hpp) $(SDK)/hajimu_plugin.h $(SDK)/hajimu_abi.h
 	$(CXX) $(CXXFLAGS) -I$(SDK) -I. -fPIC -shared $< $($*_FLAGS) -o $@

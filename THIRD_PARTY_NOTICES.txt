@@ -1,6 +1,7 @@
 hajimu_dataframe | 第三者の権利表示
 
-プラグイン本体は標準ライブラリと OS の機能を使用します。
+プラグイン本体は標準ライブラリ、OS の機能と外部の SQLite 3 を使用します。
+SQLite (public domain): https://sqlite.org/copyright.html
 
 このパッケージの MIT 許諾は外部依存の条件を置き換えません。
 以下の許諾文は開発環境での参照用です。依存物を同梱する際は実際の配布版の

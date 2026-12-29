@@ -134,6 +134,16 @@ template<class T> struct Handles {
     }
 };
 static Value lastError(int,Value*) {return textValue(errorText);}
+// 情報を読むだけで直前のエラーを消さないよう、safe を経由せず登録する。
+static Value errorInfo(int,Value*){
+    auto result=hajimu_array();
+    if(errorText.empty()) return result;
+    hajimu_array_push(&result,textValue("hajimu_dataframe"));
+    hajimu_array_push(&result,textValue("operation"));
+    hajimu_array_push(&result,textValue(""));
+    hajimu_array_push(&result,textValue(errorText));
+    return result;
+}
 template<Value(*fn)(int,Args)> static Value safe(int n,Value* a){
     errorText.clear();
     try {return fn(n,a);}
@@ -147,7 +157,8 @@ template<Value(*fn)(int,Args)> static Value safe(int n,Value* a){
 #endif
 #define PLUGIN(name,...) \
 extern "C" HAJIMU_PLUGIN_EXPORT HajimuPluginInfo* hajimu_plugin_init(){ \
-    static HajimuPluginFunc funcs[]={__VA_ARGS__,{"エラー",lastError,0,0},{"last_error",lastError,0,0}}; \
+    static HajimuPluginFunc funcs[]={__VA_ARGS__,{"エラー情報",errorInfo,0,0},{"error_info",errorInfo,0,0}, \
+        {"エラー",lastError,0,0},{"last_error",lastError,0,0}}; \
     static HajimuPluginInfo info={name,PACKAGE_VERSION,"HajimuProject",name,funcs,int(sizeof(funcs)/sizeof(*funcs))}; \
     return &info; \
 } \

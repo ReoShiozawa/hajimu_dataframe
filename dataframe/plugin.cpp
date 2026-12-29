@@ -1,4 +1,4 @@
-#define PACKAGE_VERSION "0.3.2"
+#define PACKAGE_VERSION "0.4.0"
 #include "common.hpp"
 #include "output.hpp"
 #include <numeric>
@@ -64,6 +64,15 @@ static int compare(const Value& a,const Value& b){
     if(a.type==VALUE_NUMBER) return (num(a)>num(b))-(num(a)<num(b));
     return scalar(a).compare(scalar(b));
 }
+static string comparisonOp(const Value& value){
+    auto op=str(value);
+    check(op=="==" || op=="!=" || op==">" || op=="<" || op==">=" || op=="<=","比較記号が不正です");
+    return op;
+}
+static bool matches(int cmp,const string& op){
+    return op=="=="?cmp==0:op=="!="?cmp!=0:op==">"?cmp>0:
+           op=="<"?cmp<0:op==">="?cmp>=0:cmp<=0;
+}
 enum Action {Select,Filter,Sort,Numeric};
 template<Action mode> static Value transformTable(int,Args a){
     auto& table=a[0];
@@ -78,18 +87,13 @@ template<Action mode> static Value transformTable(int,Args a){
         for(int j=0;j<w;j++) cols.push_back(j);
     }
     string op;
-    if(mode==Filter){
-        op=str(a[2]);
-        check(op=="==" || op=="!=" || op==">" || op=="<" || op==">=" || op=="<=","比較記号が不正です");
-    }
+    if(mode==Filter) op=comparisonOp(a[2]);
     vector<double> converted;
     for(int i=0;i<n;i++){
         auto& row=at(table,i);
         if(mode==Filter){
             int cmp=compare(at(row,key),a[3]);
-            bool keep=op=="=="?cmp==0:op=="!="?cmp!=0:op==">"?cmp>0:
-                      op=="<"?cmp<0:op==">="?cmp>=0:cmp<=0;
-            if(!keep) continue;
+            if(!matches(cmp,op)) continue;
         }
         if(mode==Numeric) converted.push_back(asNumber(at(row,key)));
         for(int j:cols) scalar(at(row,j));
@@ -169,52 +173,7 @@ static Value writeCsv(int,Args a){
     }
     return file.finish();
 }
-static Value readCsv(int,Args a){
-    ifstream input(fs::u8path(str(a[0])),ios::binary|ios::ate);
-    auto size=input.tellg();
-    check(size>=0 && size<=std::streamoff(csvMaxBytes),"CSVは32MiB以下です");
-    string data(size,'\0');
-    check(bool(input.seekg(0).read(data.data(),size)) && data.find('\0')==string::npos,"CSV読込失敗");
-    check(isUtf8(data),"CSVはUTF-8で指定してください");
-    if(data.compare(0,3,"\xef\xbb\xbf")==0) data.erase(0,3);
-    vector<vector<string>> rows;
-    vector<string> row;
-    string cell;
-    bool quoted=false,closed=false;
-    size_t count=0;
-    // 引用中の改行はセルの一部。末尾の空フィールドも保持する。
-    for(size_t i=0;i<=data.size();i++){
-        bool eof=i==data.size();
-        char c=eof?'\n':data[i];
-        if(quoted){
-            check(!eof,"引用符が閉じていません");
-            if(c!='"') cell+=c;
-            else if(data[i+1]=='"'){cell+='"';i++;}
-            else {quoted=false;closed=true;}
-        } else if(c==',' || c=='\r' || c=='\n'){
-            if(eof && row.empty() && cell.empty() && !closed) break;
-            check(++count<=csvMaxCells,"100万セルを超えています");
-            row.push_back(std::move(cell));
-            cell.clear();closed=false;
-            if(c!=','){
-                check(rows.empty() || rows.front().size()==row.size(),"列数が一致しません");
-                rows.push_back(std::move(row));row.clear();
-                if(c=='\r' && data[i+1]=='\n') i++;
-            }
-        } else {
-            check(!closed,"閉じ引用符の後に不正な文字があります");
-            if(c=='"'){check(cell.empty(),"不正な引用符です");quoted=true;}
-            else cell+=c;
-        }
-    }
-    auto out=hajimu_array();
-    for(auto& record:rows){
-        auto values=hajimu_array();
-        for(auto& field:record) hajimu_array_push(&values,textValue(field));
-        hajimu_array_push(&out,values);
-    }
-    return out;
-}
+#include "csv.hpp"
 static void validateCells(const Value& t){
     for(int i=0;i<len(t);i++){
         auto& row=at(t,i);
@@ -303,7 +262,26 @@ static Value pivot(int,Args a){
     }
     return out;
 }
-PLUGIN("hajimu_dataframe",API("内部結合","inner_join",joinTables<false>,4),
+#include "dates.hpp"
+#include "named.hpp"
+#include "operations.hpp"
+#include "calendar.hpp"
+#include "sqlite.hpp"
+PLUGIN("hajimu_dataframe",
+       API("結果表","from_query",fromQuery,1),API("計算列","compute_column",computeColumn,5),
+       API("名前抽出","filter_named",filterNamed,4),
+       API("CSV開く","open_csv",openCsv,1),API("CSV分割読込","read_csv_chunk",readChunk,2),
+       API("CSV閉じる","close_csv",closeCsv,1),
+       API("列名","columns",namesOf,1),API("型情報","schema",schema<false>,1),
+       API("日付型情報","date_schema",schema<true>,1),
+       API("日付要素","date_part",calendarColumn<0>,4),
+       API("日付加算","date_add",calendarColumn<1>,4),
+       API("日付差","date_diff",calendarColumn<2>,4),
+       API("名前列","named_column",namedColumn,2),API("名前選択","select_names",selectNames<true>,2),
+       API("行列化","to_matrix",selectNames<false>,2),API("型変換","cast",castColumn,3),
+       API("集計","aggregate",aggregate,3),API("SQLite保存","write_sqlite",writeSqlite,3),
+       API("SQLite読込","read_sqlite",readSqlite,2),
+       API("内部結合","inner_join",joinTables<false>,4),
        API("左結合","left_join",joinTables<true>,4),API("ピボット","pivot_sum",pivot,4),
        API("欠損補完","fill_missing",missing<false>,3),API("欠損除去","drop_missing",missing<true>,2),
        API("列","column",column,2),API("分類合計","group_sum",groupSum,3),
