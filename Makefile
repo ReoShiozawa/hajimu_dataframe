@@ -25,6 +25,7 @@ PACKAGES := $(patsubst %/plugin.cpp,%,$(wildcard */plugin.cpp))
 test: all
 	python3 stress.py dataframe "$(HAJIMU)"
 	python3 tests/workflow.py "$(HAJIMU)"
+	python3 tests/spreadsheet_csv.py "$(HAJIMU)"
 all: $(addprefix hajimu_,$(addsuffix .hjp,$(PACKAGES)))
 hajimu_%.hjp: %/plugin.cpp common.hpp $(wildcard db.hpp files.hpp) $(SDK)/hajimu_plugin.h $(SDK)/hajimu_abi.h
 	$(CXX) $(CXXFLAGS) -I$(SDK) -I. -fPIC -shared $< $($*_FLAGS) -o $@
