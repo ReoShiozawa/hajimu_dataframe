@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "hajimu_dataframe",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "二次元配列の列抽出と分類集計",
   "author": "HajimuProject開発チーム",
   "license": "MIT",

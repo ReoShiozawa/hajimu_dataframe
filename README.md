@@ -1,6 +1,6 @@
 # hajimu_dataframe
 
-Tabular data for Hajimu · [v0.4.0](https://github.com/ReoShiozawa/hajimu_dataframe/releases/tag/v0.4.0) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
+Tabular data for Hajimu · [v0.5.0](https://github.com/ReoShiozawa/hajimu_dataframe/releases/tag/v0.5.0) · [API](#api) · [技術資料](docs/usage.md) · [変更履歴](CHANGELOG.md)
 
 行を配列として保持し、CSVの読み書き、結合、欠損値の処理、集計を行います。列番号は0から始まります。
 
