@@ -144,7 +144,7 @@ static bool isUtf8(const string& s){
     }
     return true;
 }
-static Value writeCsv(int,Args a){
+template<bool spreadsheet=false> static Value writeCsv(int,Args a){
     int w=width(a[0]);
     size_t rows=len(a[0]), bytes=0;
     check(!rows || w>0,"0列の行はCSVで表現できません");
@@ -159,8 +159,11 @@ static Value writeCsv(int,Args a){
         for(int j=0;j<w;j++){
             if(j) put(',');
             put('"');
-            string value=scalar(at(at(a[0],i),j));
+            const auto& cell=at(at(a[0],i),j);
+            string value=scalar(cell);
             check(isUtf8(value),"CSVはUTF-8で指定してください");
+            // 表計算向けの別出力。接頭辞のブラックリストに頼らず、文字列だけを全て文字扱いにする。
+            if(spreadsheet && cell.type==VALUE_STRING && !value.empty()) put(char(39));
             for(char c:value){
                 if(c=='"') put('"');
                 put(c);
@@ -287,4 +290,5 @@ PLUGIN("hajimu_dataframe",
        API("列","column",column,2),API("分類合計","group_sum",groupSum,3),
        API("列選択","select",transformTable<Select>,2),API("抽出","filter",transformTable<Filter>,4),
        API("並替","sort",transformTable<Sort>,3),API("数値化","numeric",transformTable<Numeric>,2),
-       API("統計","describe",describe,2),API("CSV読込","read_csv",readCsv,1),API("CSV保存","write_csv",writeCsv,2))
+       API("統計","describe",describe,2),API("CSV読込","read_csv",readCsv,1),API("CSV保存","write_csv",writeCsv<false>,2),
+       API("表計算用CSV","write_csv_spreadsheet",writeCsv<true>,2))

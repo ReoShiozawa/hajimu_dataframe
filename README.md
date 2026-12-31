@@ -81,3 +81,5 @@ make test HAJIMU=/path/to/nihongo
 ## ライセンス
 [MIT License](LICENSE) © 2026 Reo Shiozawa。
 [第三者の権利表示と再配布条件](THIRD_PARTY_NOTICES.txt)も参照してください。
+
+[表計算向けの明示的な文字列CSV出力](docs/usage.md#表計算ソフト向けに文字列セルを明示する)も利用できます。
