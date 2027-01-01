@@ -3,7 +3,8 @@ struct CsvReader {
     ifstream input;
     vector<string> header;
     bool failed=false;
-    explicit CsvReader(const string& path):input(fs::u8path(path),ios::binary){
+    char delimiter;
+    explicit CsvReader(const string& path,char delimiter=','):input(fs::u8path(path),ios::binary),delimiter(delimiter){
         check(bool(input),"CSV読込失敗");
         char bom[3];
         input.read(bom,3);
@@ -29,13 +30,13 @@ struct CsvReader {
                 if(c!='"') cell+=c;
                 else if(input.peek()=='"'){cell+='"';take();}
                 else {quoted=false;closed=true;}
-            }else if(c==',' || c=='\r' || c=='\n'){
+            }else if(c==delimiter || c=='\r' || c=='\n'){
                 if(eof && row.empty() && cell.empty() && !closed) return false;
                 check(++count<=csvMaxCells,"100万セルを超えています");
                 check(isUtf8(cell),"CSVはUTF-8で指定してください");
                 row.push_back(std::move(cell));
                 cell.clear();closed=false;
-                if(c!=','){
+                if(c!=delimiter){
                     if(c=='\r' && input.peek()=='\n') take();
                     return true;
                 }
@@ -73,9 +74,11 @@ static Value readCsv(int,Args a){
     return reader.read(1000001,size_t(reader.input.tellg()));
 }
 static thread_local Handles<unique_ptr<CsvReader>> readers;
-static Value openCsv(int,Args a){
+static Value openCsv(int n,Args a){
     check(readers.objects.size()<64,"CSVを閉じてください");
-    auto reader=make_unique<CsvReader>(str(a[0]));
+    string delimiter=n==2?str(a[1]):",";
+    check(delimiter=="," || delimiter=="\t","区切りはカンマまたはタブです");
+    auto reader=make_unique<CsvReader>(str(a[0]),delimiter[0]);
     size_t bytes=0,count=0;
     check(reader->next(reader->header,bytes,count),"見出しが必要です");
     set<string> names;

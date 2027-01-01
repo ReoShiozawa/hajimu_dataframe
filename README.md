@@ -83,3 +83,5 @@ make test HAJIMU=/path/to/nihongo
 [第三者の権利表示と再配布条件](THIRD_PARTY_NOTICES.txt)も参照してください。
 
 [表計算向けの明示的な文字列CSV出力](docs/usage.md#表計算ソフト向けに文字列セルを明示する)も利用できます。
+
+CSV/TSVを分割して取り込み、行番号と単位を保って必要な列だけを更新する [型付き列 API](docs/usage.md#大きな表を列ごとに更新する候補-api) も提供します。

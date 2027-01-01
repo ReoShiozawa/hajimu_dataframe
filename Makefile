@@ -10,7 +10,7 @@ postgres_FLAGS = -I$(shell pg_config --includedir) -L$(shell pg_config --libdir)
 endif
 sqlite_FLAGS = -lsqlite3
 dataframe_FLAGS = -lsqlite3
-hajimu_dataframe.hjp: dataframe/dates.hpp dataframe/calendar.hpp
+hajimu_dataframe.hjp: dataframe/dates.hpp dataframe/calendar.hpp dataframe/typed.hpp
 hajimu_dataframe.hjp: dataframe/named.hpp dataframe/sqlite.hpp dataframe/operations.hpp dataframe/csv.hpp output.hpp
 serial_FLAGS = -D_DARWIN_C_SOURCE -D_DEFAULT_SOURCE
 image_FLAGS = $(shell pkg-config --cflags --libs MagickWand)
@@ -24,6 +24,7 @@ PACKAGES := $(patsubst %/plugin.cpp,%,$(wildcard */plugin.cpp))
 .DEFAULT_GOAL := all
 test: all
 	python3 stress.py dataframe "$(HAJIMU)"
+	python3 tests/typed_columns.py "$(HAJIMU)"
 	python3 tests/workflow.py "$(HAJIMU)"
 	python3 tests/spreadsheet_csv.py "$(HAJIMU)"
 all: $(addprefix hajimu_,$(addsuffix .hjp,$(PACKAGES)))
