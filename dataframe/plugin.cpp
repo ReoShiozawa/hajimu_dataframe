@@ -270,7 +270,14 @@ static Value pivot(int,Args a){
 #include "operations.hpp"
 #include "calendar.hpp"
 #include "sqlite.hpp"
+#include "typed.hpp"
 PLUGIN("hajimu_dataframe",
+       API("区切り表を開く","open_delimited",openCsv,2),
+       API("型列を作成","typed_create",typed::create,1),API("型列表情報","typed_info",typed::info,1),
+       API("型列追加","typed_append",typed::append,3),API("型列分割取込","typed_ingest",typed::ingest,5),
+       API("型列差分更新","typed_patch",typed::patch,4),API("型列範囲","typed_range",typed::range,5),
+       API("型列安定結合","typed_join_pairs",typed::join,5),API("型列分類集計","typed_group_sum",typed::group,3),
+       API("型列を閉じる","typed_close",typed::close,1),
        API("結果表","from_query",fromQuery,1),API("計算列","compute_column",computeColumn,5),
        API("名前抽出","filter_named",filterNamed,4),
        API("CSV開く","open_csv",openCsv,1),API("CSV分割読込","read_csv_chunk",readChunk,2),
